@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 
 
-console.log("APP.JS LOADED");
+
 import claimRoutes from "./routes/claimRoutes.js";
 import customerRoutes from "./routes/customerRoutes.js";
 import logRoutes from "./routes/logRoutes.js";

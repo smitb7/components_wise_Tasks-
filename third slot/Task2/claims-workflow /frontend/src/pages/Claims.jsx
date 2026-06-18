@@ -3,132 +3,303 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import api from "../services/api";
 
 function Claims() {
-  const [claimAmount, setClaimAmount] =
-    useState("");
-
-  const [deductible, setDeductible] =
-    useState("");
-
   const [claims, setClaims] = useState([]);
+  const [customers, setCustomers] =
+    useState([]);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [formData, setFormData] =
+    useState({
+      customer: "",
+      title: "",
+      description: "",
+      amount: "",
+    });
 
   useEffect(() => {
-    fetchClaims();
+    fetchData();
   }, []);
 
-  const fetchClaims = async () => {
+  const fetchData = async () => {
     try {
-      const res = await api.get("/claims");
+      const [claimRes, customerRes] =
+        await Promise.all([
+          api.get("/claims"),
+          api.get("/customers"),
+        ]);
 
-      setClaims(res.data);
+      setClaims(claimRes.data);
+      setCustomers(customerRes.data);
     } catch (error) {
-      console.log(error);
+      console.error(error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const calculateClaim = async (e) => {
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]:
+        e.target.value,
+    });
+  };
+
+  const createClaim = async (e) => {
     e.preventDefault();
 
     try {
-      await api.post("/claims/calculate", {
-        claimAmount: Number(claimAmount),
-        deductible: Number(deductible),
+      await api.post(
+        "/claims",
+        formData
+      );
+
+      setFormData({
+        customer: "",
+        title: "",
+        description: "",
+        amount: "",
       });
 
-      setClaimAmount("");
-      setDeductible("");
+      fetchData();
 
-      fetchClaims();
+      alert(
+        "Claim Created Successfully"
+      );
     } catch (error) {
-      console.log(error);
+      console.error(error);
+
+      alert("Failed To Create Claim");
+    }
+  };
+
+  const reviewClaim = async (id) => {
+    try {
+      await api.put(
+        `/claims/review/${id}`
+      );
+
+      fetchData();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const approveClaim = async (id) => {
+    try {
+      await api.put(
+        `/claims/approve/${id}`
+      );
+
+      fetchData();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const rejectClaim = async (id) => {
+    try {
+      await api.put(
+        `/claims/reject/${id}`
+      );
+
+      fetchData();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const getStatusColor = (
+    status
+  ) => {
+    switch (status) {
+      case "approved":
+        return "bg-green-100 text-green-700";
+
+      case "rejected":
+        return "bg-red-100 text-red-700";
+
+      case "under_review":
+        return "bg-yellow-100 text-yellow-700";
+
+      default:
+        return "bg-blue-100 text-blue-700";
     }
   };
 
   return (
     <DashboardLayout>
       <h1 className="text-3xl font-bold mb-6">
-        Claim Payout Calculator
+        Claims Workflow
       </h1>
 
-      {/* Claim Form */}
+      {/* CREATE CLAIM */}
 
-      <div className="bg-white p-6 rounded-xl shadow mb-8">
+      <div className="bg-white rounded-xl shadow p-6 mb-8">
+        <h2 className="text-xl font-semibold mb-5">
+          Create New Claim
+        </h2>
+
         <form
-          onSubmit={calculateClaim}
-          className="grid md:grid-cols-3 gap-4"
+          onSubmit={createClaim}
+          className="grid md:grid-cols-2 gap-4"
         >
+          <select
+            name="customer"
+            value={formData.customer}
+            onChange={handleChange}
+            required
+            className="border p-3 rounded-lg"
+          >
+            <option value="">
+              Select Customer
+            </option>
+
+            {customers.map(
+              (customer) => (
+                <option
+                  key={customer._id}
+                  value={customer._id}
+                >
+                  {customer.name}
+                </option>
+              )
+            )}
+          </select>
+
           <input
             type="number"
+            name="amount"
             placeholder="Claim Amount"
-            value={claimAmount}
-            onChange={(e) =>
-              setClaimAmount(e.target.value)
-            }
-            className="border p-3 rounded-lg"
+            value={formData.amount}
+            onChange={handleChange}
             required
+            className="border p-3 rounded-lg"
           />
 
           <input
-            type="number"
-            placeholder="Deductible"
-            value={deductible}
-            onChange={(e) =>
-              setDeductible(e.target.value)
-            }
-            className="border p-3 rounded-lg"
+            type="text"
+            name="title"
+            placeholder="Claim Title"
+            value={formData.title}
+            onChange={handleChange}
             required
+            className="border p-3 rounded-lg"
+          />
+
+          <input
+            type="text"
+            name="description"
+            placeholder="Claim Description"
+            value={formData.description}
+            onChange={handleChange}
+            required
+            className="border p-3 rounded-lg"
           />
 
           <button
             type="submit"
-            className="bg-green-600 text-white rounded-lg px-4 py-3"
+            className="bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700"
           >
-            Calculate Payout
+            Create Claim
           </button>
         </form>
       </div>
 
-      {/* Claim History */}
+      {/* CLAIM LIST */}
 
-      <div className="bg-white rounded-xl shadow overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-slate-100">
-            <tr>
-              <th className="p-4 text-left">
-                Claim Amount
-              </th>
+      {loading ? (
+        <p>Loading Claims...</p>
+      ) : (
+        <div className="space-y-5">
+          {claims.map((claim) => (
+            <div
+              key={claim._id}
+              className="bg-white rounded-xl shadow p-6"
+            >
+              <div className="flex justify-between items-start">
+                <div>
+                  <h2 className="text-xl font-bold">
+                    {claim.title}
+                  </h2>
 
-              <th className="p-4 text-left">
-                Deductible
-              </th>
+                  <p className="text-gray-600 mt-2">
+                    {claim.description}
+                  </p>
 
-              <th className="p-4 text-left">
-                Payout
-              </th>
-            </tr>
-          </thead>
+                  <p className="mt-2">
+                    Customer:
+                    {" "}
+                    {
+                      claim.customer
+                        ?.name
+                    }
+                  </p>
 
-          <tbody>
-            {claims.map((claim) => (
-              <tr
-                key={claim._id}
-                className="border-t"
-              >
-                <td className="p-4">
-                  ₹{claim.claimAmount}
-                </td>
+                  <p>
+                    Amount:
+                    ₹
+                    {claim.amount}
+                  </p>
+                </div>
 
-                <td className="p-4">
-                  ₹{claim.deductible}
-                </td>
+                <span
+                  className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(
+                    claim.status
+                  )}`}
+                >
+                  {claim.status}
+                </span>
+              </div>
 
-                <td className="p-4 font-semibold text-green-600">
-                  ₹{claim.payout}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              <div className="mt-5 flex gap-3">
+                {claim.status ===
+                  "submitted" && (
+                  <button
+                    onClick={() =>
+                      reviewClaim(
+                        claim._id
+                      )
+                    }
+                    className="bg-yellow-500 text-white px-4 py-2 rounded-lg"
+                  >
+                    Review
+                  </button>
+                )}
+
+                {claim.status ===
+                  "under_review" && (
+                  <>
+                    <button
+                      onClick={() =>
+                        approveClaim(
+                          claim._id
+                        )
+                      }
+                      className="bg-green-600 text-white px-4 py-2 rounded-lg"
+                    >
+                      Approve
+                    </button>
+
+                    <button
+                      onClick={() =>
+                        rejectClaim(
+                          claim._id
+                        )
+                      }
+                      className="bg-red-600 text-white px-4 py-2 rounded-lg"
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </DashboardLayout>
   );
 }

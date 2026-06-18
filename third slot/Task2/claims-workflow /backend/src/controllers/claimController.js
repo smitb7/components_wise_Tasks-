@@ -1,4 +1,3 @@
-import express from "express";
 import redisClient from "../config/redis.js";
 import Claim from "../models/Claim.js";
 import Customer from "../models/Customer.js";
